@@ -1,0 +1,24 @@
+kind: HTTPScaledObject
+apiVersion: http.keda.sh/v1alpha1
+metadata:
+  name: legendary-mendel-1d3ab25913-scaler
+  namespace: apps-prod
+spec:
+  hosts:
+    - cc1fbde45ead-in-south-01.mayson.dev
+  pathPrefixes:
+    - /ap-southeast-2-backstractelb-bf6353-coll-454da8e4fd0d4a9e950d899db06f1c14/ # e.g. /infallible-naveen-... legendary-mendel-1d3ab25913/
+  scaleTargetRef:
+    name: legendary-mendel-1d3ab25913-depl
+    kind: Deployment
+    apiVersion: apps/v1
+    service: legendary-mendel-1d3ab25913-srv # e.g. coll-8a2a...-srv
+    port: 80
+  replicas:
+    min: 0
+    max: 10
+  scaledownPeriod: 604800 #inseconds
+  scalingMetric:
+    requestRate:
+      targetValue: 100
+      window: 1m

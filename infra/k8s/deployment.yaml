@@ -1,0 +1,125 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: legendary-mendel-1d3ab25913-bst-token
+  namespace: apps-prod
+  labels:
+    app: legendary-mendel-1d3ab25913
+    managed-by: backstract
+  annotations:
+    backstract.io/token-scope: "storage.*,cache.*"
+type: Opaque
+stringData:
+  token: "PLACEHOLDER_BST_TOKEN_REPLACE_AT_RUNTIME"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legendary-mendel-1d3ab25913-depl
+  namespace: apps-prod
+  labels:
+    app: legendary-mendel-1d3ab25913
+    release: prometheus # Added label for PodMonitor discovery
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: legendary-mendel-1d3ab25913
+      release: prometheus # Added label for PodMonitor discovery
+  template:
+    metadata:
+      labels:
+        app: legendary-mendel-1d3ab25913
+        release: prometheus # Added label for PodMonitor discovery
+    spec:
+      serviceAccountName: alloy-service-account
+      volumes:
+      - name: alloy-config
+        configMap:
+          name: alloy-configmap
+          items:
+          - key: alloy.river
+            path: config.alloy
+
+      - name: podinfo
+        downwardAPI:
+          items:
+          - path: "labels"
+            fieldRef:
+              fieldPath: metadata.labels
+          - path: "annotations"
+            fieldRef:
+              fieldPath: metadata.annotations
+      tolerations:
+        - key: "workload"
+          operator: "Equal"
+          value: "user"
+          effect: "NoSchedule"
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: nodepool
+                    operator: In
+                    values: ["spot-users"]
+      containers:
+      - name: legendary-mendel-1d3ab25913
+        image: 216084506783.dkr.ecr.ap-south-1.amazonaws.com/backstract_apps:legendary-mendel-1d3ab25913
+        imagePullPolicy: Always
+        env:
+        - name: BACKSTRACT_AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: legendary-mendel-1d3ab25913-bst-token
+              key: token
+        - name: BACKSTRACT_PLATFORM_URL
+          value: "https://cc1fbde45ead-in-south-01.mayson.dev/sigma"
+        envFrom:
+        - configMapRef:
+            name: env-configmap-coll-454da8e4fd0d4a9e950d899db06f1c14-deployment-5bd16563-3208-4100-9d0f-1a34b768fa66
+        - secretRef:
+            name: app-secrets-coll-454da8e4fd0d4a9e950d899db06f1c14
+        ports:
+        - containerPort: 7070
+          name: http # Optional for HTTP traffic
+        - containerPort: 7070 #same as the deployed code
+          name: metrics # Added port for metrics scraping
+        resources:
+          requests:
+            memory: "210Mi"
+            cpu: "50m"
+          limits:
+            memory: "500Mi"
+            cpu: "300m"
+
+      - name: alloy-sidecar
+        image: grafana/alloy:latest
+        args:
+        - "run"
+        - "/etc/alloy/config.alloy"
+        - "--server.http.listen-addr=0.0.0.0:12345"
+        ports:
+        - name: otlp-grpc
+          containerPort: 4317
+          protocol: TCP
+        - name: otlp-http
+          containerPort: 4318
+          protocol: TCP
+        - name: alloy-http
+          containerPort: 12345
+          protocol: TCP
+        volumeMounts:
+        - name: alloy-config
+          mountPath: /etc/alloy
+        - name: podinfo
+          mountPath: /etc/podinfo
+          readOnly: true
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "20m"
+          limits:
+            memory: "384Mi"
+            cpu: "100m"

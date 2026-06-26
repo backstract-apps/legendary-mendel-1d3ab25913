@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: legendary-mendel-1d3ab25913-srv
+  namespace: apps-prod
+spec:
+  selector:
+    app: legendary-mendel-1d3ab25913
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 7070
+  type: NodePort
